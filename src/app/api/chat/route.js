@@ -5,6 +5,7 @@ import {
   resolveRequestContext,
 } from "@/lib/demo-config";
 import { converse, createTextEmbedding } from "@/lib/bedrock";
+import { buildAnswerRulesText, CHAT_SYSTEM_PROMPT } from "@/lib/chat-policy";
 import { getIndex, queryVectors } from "@/lib/s3vectors";
 
 export const runtime = "nodejs";
@@ -82,13 +83,7 @@ ${contextText}
 ${question}
 
 回答ルール:
-- 参照コンテキストに直接書かれている内容だけを要約して答える
-- 参照コンテキストに基づいて日本語で答える
-- 根拠に使ったコンテキスト番号を [1] の形式で示す
-- コンテキストだけでは足りない場合は、不足していると明示する
-- 質問がコンテキスト外なら、分からない理由だけを述べてそこで止める
-- 一般知識の補完や推測をしない
-- 参照コンテキストにない事実を断定しない`;
+${buildAnswerRulesText()}`;
 }
 
 export async function POST(request) {
@@ -166,13 +161,7 @@ export async function POST(request) {
       region: context.chatModelRegion,
       credentials,
       modelId: context.chatModelId,
-      system: [
-        "You are a retrieval-grounded assistant for an Amazon S3 Vectors demo.",
-        "Answer in Japanese unless the user clearly asks in another language.",
-        "Use only the supplied context blocks and cite them with bracketed IDs like [1].",
-        "Never add general knowledge, guessed implementation steps, or facts that are not explicitly present in the supplied context.",
-        "If the supplied context is insufficient, explicitly say so and stop instead of filling gaps.",
-      ],
+      system: CHAT_SYSTEM_PROMPT,
       inferenceConfig: {
         maxTokens: 800,
         temperature: 0.1,

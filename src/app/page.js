@@ -31,10 +31,31 @@ const CHAT_DEFAULTS = {
   topK: "4",
 };
 
+const CHAT_MODEL_OPTIONS = [
+  {
+    id: "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    label: "Claude Haiku 4.5",
+    region: "us-east-1",
+  },
+  {
+    id: "us.anthropic.claude-sonnet-4-6",
+    label: "Claude Sonnet 4.6",
+    region: "us-east-1",
+  },
+  {
+    id: "us.anthropic.claude-opus-4-6-v1",
+    label: "Claude Opus 4.6",
+    region: "us-east-1",
+  },
+];
+
 const INITIAL_CONNECTION = {
   region: process.env.NEXT_PUBLIC_AWS_REGION || "ap-northeast-1",
   bucketName:
     process.env.NEXT_PUBLIC_AWS_VECTOR_BUCKET_NAME || "demo-vector-bucket",
+  chatModelId:
+    process.env.NEXT_PUBLIC_AWS_CHAT_MODEL_ID ||
+    "us.anthropic.claude-haiku-4-5-20251001-v1:0",
 };
 
 function formatDate(value) {
@@ -95,6 +116,9 @@ async function fetchStatusPayload(nextConnection) {
   if (nextConnection.bucketName) {
     params.set("bucketName", nextConnection.bucketName);
   }
+  if (nextConnection.chatModelId) {
+    params.set("chatModelId", nextConnection.chatModelId);
+  }
 
   return requestJson(`/api/status?${params.toString()}`);
 }
@@ -154,6 +178,7 @@ export default function HomePage() {
         setConnection({
           region: data.connection.region || data.defaults.region || "",
           bucketName: data.connection.bucketName || data.defaults.bucketName || "",
+          chatModelId: data.connection.chatModelId || data.defaults.chatModelId || "",
         });
       });
     } catch (error) {
@@ -176,6 +201,7 @@ export default function HomePage() {
           setConnection({
             region: data.connection.region || data.defaults.region || "",
             bucketName: data.connection.bucketName || data.defaults.bucketName || "",
+            chatModelId: data.connection.chatModelId || data.defaults.chatModelId || "",
           });
         });
       } catch (error) {
@@ -238,6 +264,11 @@ export default function HomePage() {
   );
 
   const canOperate = Boolean(status?.connection?.ready && status?.credentials?.ready);
+  const chatModelOptions = status?.defaults?.supportedChatModels || CHAT_MODEL_OPTIONS;
+  const selectedChatModel =
+    chatModelOptions.find((item) => item.id === connection.chatModelId) ||
+    chatModelOptions[0] ||
+    null;
 
   async function handleConnectionSubmit(event) {
     event.preventDefault();
@@ -415,11 +446,9 @@ export default function HomePage() {
           </div>
           <div className="metricCard">
             <span className="metricLabel">Chat model</span>
-            <strong>
-              {status?.defaults?.chatModelId || "us.anthropic.claude-haiku-4-5-20251001-v1:0"}
-            </strong>
+            <strong>{selectedChatModel?.label || "Unknown"}</strong>
             <small className="metricMeta">
-              {status?.defaults?.chatModelRegion || status?.defaults?.region || "us-east-1"}
+              {selectedChatModel?.region || status?.defaults?.chatModelRegion || "us-east-1"}
             </small>
           </div>
           <div className="metricCard">
@@ -502,6 +531,22 @@ export default function HomePage() {
             />
           </label>
 
+          <label className="field">
+            <span>Chat model</span>
+            <select
+              value={connection.chatModelId}
+              onChange={(event) =>
+                setConnection((current) => ({ ...current, chatModelId: event.target.value }))
+              }
+            >
+              {chatModelOptions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label} ({item.region})
+                </option>
+              ))}
+            </select>
+          </label>
+
           <div className="field buttonField">
             <span>Action</span>
             <button type="submit" disabled={working.refresh}>
@@ -528,6 +573,14 @@ export default function HomePage() {
               {status?.connection?.ready
                 ? `${status.connection.region} / ${status.connection.bucketName}`
                 : "Region と bucket 名を入れて接続確認を押してください。"}
+            </p>
+          </div>
+
+          <div className="statusCard">
+            <span className="statusLabel">Chat model</span>
+            <strong>{selectedChatModel?.label || "Unknown"}</strong>
+            <p className="statusText">
+              {connection.chatModelId || status?.defaults?.chatModelId || "未設定"}
             </p>
           </div>
 
@@ -1027,7 +1080,8 @@ export default function HomePage() {
             <div className="field fieldSpan">
               <div className="emptyState subtleBox">
                 S3 Vectors の上位検索結果だけを根拠にして Bedrock が返答します。関連する
-                テキストがない場合は、不足していると明示するようにしています。
+                テキストがない場合は、不足していると明示するようにしています。接続設定の
+                Chat model から Haiku / Sonnet / Opus を切り替えられます。
               </div>
             </div>
 

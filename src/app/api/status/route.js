@@ -11,6 +11,7 @@ export async function GET(request) {
   const context = await resolveRequestContext({
     region: searchParams.get("region") || "",
     bucketName: searchParams.get("bucketName") || "",
+    chatModelId: searchParams.get("chatModelId") || "",
   });
 
   const credentials = await describeCredentialSource();
@@ -46,6 +47,7 @@ export async function GET(request) {
       modelRegion: context.modelRegion,
       chatModelId: context.chatModelId,
       chatModelRegion: context.chatModelRegion,
+      supportedChatModels: context.supportedChatModels,
       defaultDimension: context.defaultDimension,
       supportedDimensions: context.supportedDimensions,
       profileName: context.profileName,
@@ -54,6 +56,8 @@ export async function GET(request) {
     connection: {
       region: context.region,
       bucketName: context.bucketName,
+      chatModelId: context.chatModelId,
+      chatModelRegion: context.chatModelRegion,
       ready: missing.length === 0,
       missing,
     },
